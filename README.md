@@ -1,1 +1,2 @@
 # falaAiServer
+# buddyServer
