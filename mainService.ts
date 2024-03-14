@@ -16,25 +16,31 @@ class mainService {
         {role: 'system', content: prompts.buddyPrompt},
     ];
 
-    isTalkin: boolean = true;
-    isReciving: boolean = false;
-    actualMessage = '';
-    chunkMessage = '';
-    counter = 0
-    isEmmiting = false;
-    async reciveGptResponse(data: any){
-        console.log('mainService 19', data)
-        speechToTextUtils.stopRecognitionStream();
-        if(data.isFinished){
-            textToSpeechUtils.generateStreamAudio(this.actualMessage).then((response) => {
-                this.socket.emit('buddyAudio', response[0].audioContent);
-            })
-            this.messagesContext.push({role: 'system', content: this.actualMessage});
-            this.actualMessage = '';
+    messageFromBuddy = '';
+    messageToSend = '';
+    analyzeMessage = '';
+
+    async reciveGptResponse(data: any) {
+        console.log('mainService 19', data);
+        if (data.isFinished) {
+            textToSpeechUtils.generateStreamAudio(this.messageFromBuddy).then((response) => {
+                // Get the audio duration
+                console.log(response)
+                const audioData = response[0].audioContent;
+                const sampleRate = 16000; // Assuming a sample rate of 16000 Hz, you may need to adjust this based on your actual configuration
+                const durationInSeconds = audioData.length / (sampleRate * 2); // Assuming 16-bit audio, hence dividing by 2
+    
+    
+                // Emit the audio content and duration
+                console.log(durationInSeconds)
+                this.socket.emit('buddyAudio',  {audio: audioData, message: this.messageFromBuddy } );
+            });
+            this.messagesContext.push({ role: 'system', content: this.messageFromBuddy });
+            this.messageFromBuddy = '';
             return;
         }
-        this.actualMessage += data.message;
-
+        this.messageFromBuddy += data.message;
+    
         // if(this.isReciving!){
         // speechToTextUtils.stopRecognitionStream();
         // }
@@ -62,37 +68,85 @@ class mainService {
         // this.actualMessage += data.message;
     }
 
+    recieveGptAnalyze(data: any){
+        if (data.isFinished) {
+            console.log('mainService 19', this.analyzeMessage);
+            this.socket.emit('gptAnalyze', {message: this.analyzeMessage});
+        }   
+        this.analyzeMessage += data.message;
+    }
+
+
+
+    async sendMessageToGpt(){
+        chatUtils.request({
+            messages: this.messagesContext,
+            gptConfig: {
+                temperature: 0.7,
+                max_tokens: 150,
+                model: 'gpt-3.5-turbo',
+                frequency_penalty: 0,
+                presence_penalty: 0,
+                stream: false
+            },
+            responseFormat: {},
+            stream: false
+        })
+    }
+
+    analyzeText(data: string){
+        const contextMessage: Array<gptMessages>  = [{"role": "system", "content": prompts.syntaxAnalyzer}, {"role": "user", "content": `Análise essa seguinte sentença = "${data}"`}]
+        chatUtils.analyzeRequest({
+            messages: contextMessage,
+            gptConfig: {
+                temperature: 0.7,
+                max_tokens: 150,
+                model: 'gpt-3.5-turbo',
+                frequency_penalty: 0,
+                presence_penalty: 0,
+                stream: false
+            },
+            responseFormat: {},
+            stream: false
+        })
+    }
 
     chatEngine(inputData: SpeechToTextOutput){
-        let sinceLastMessage = 0;
-        let message = '';
-        console.log(inputData.alternatives[0].transcript)
-        this.isTalkin = true;
         if(inputData.isFinal){
-            console.log('final')
-            message += inputData.alternatives[0].transcript;
-            this.isTalkin = false;
+            console.log(inputData.alternatives[0].transcript)
+            this.messagesContext.push({role: 'user', content: inputData.alternatives[0].transcript});
+            this.sendMessageToGpt()
+            this.analyzeText(inputData.alternatives[0].transcript)
         }
+        // let sinceLastMessage = 0;
+        // let message = '';
+        // console.log(inputData.alternatives[0].transcript)
+        // this.isTalkin = true;
+        // if(inputData.isFinal){
+        //     console.log('final')
+        //     message += inputData.alternatives[0].transcript;
+        //     this.isTalkin = false;
+        // }
         
-        if(message.length > 0 && this.isTalkin!==true){
-           speechToTextUtils.stopRecognitionStream();
-            this.messagesContext.push({role: 'user', content: message});
-            chatUtils.request({
-                messages: this.messagesContext,
-                gptConfig: {
-                    temperature: 0.7,
-                    max_tokens: 150,
-                    model: 'gpt-3.5-turbo',
-                    frequency_penalty: 0,
-                    presence_penalty: 0,
-                    stream: false
-                },
-                responseFormat: {},
-                stream: false
-            })
-        }
+        // if(message.length > 0 && this.isTalkin!==true){
+        //    speechToTextUtils.stopRecognitionStream();
+        //     this.messagesContext.push({role: 'user', content: message});
+        //     chatUtils.request({
+        //         messages: this.messagesContext,
+        //         gptConfig: {
+        //             temperature: 0.7,
+        //             max_tokens: 150,
+        //             model: 'gpt-3.5-turbo',
+        //             frequency_penalty: 0,
+        //             presence_penalty: 0,
+        //             stream: false
+        //         },
+        //         responseFormat: {},
+        //         stream: false
+        //     })
+        // }
 
-        message = '';
+        // message = '';
 
     }
  

@@ -19,7 +19,7 @@ class textToSpeechUtils {
             // Select the language and SSML voice gender (optional)
             voice: {languageCode: 'en-US', ssmlGender: 'NEUTRAL'},
             // select the type of audio encoding
-            audioConfig: {audioEncoding: 'MP3'},
+            audioConfig: {audioEncoding: 'MP3', sampleRateHertz: 16000},
           };
         
         const response = await this.client!.synthesizeSpeech(request);

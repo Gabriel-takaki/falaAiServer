@@ -150,7 +150,6 @@ class SpeechToTextUtils {
    * Closes the recognize stream and wipes it
    */
   stopRecognitionStream() {
-    console.log('parando áudio')
     if (this.recognizeStream) {
       this.recognizeStream.end();
 			this.recognizeStream.removeAllListeners();

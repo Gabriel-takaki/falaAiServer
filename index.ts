@@ -27,6 +27,8 @@ io.on('connection', (socket: any) => {
     socket.on('binaryData', (data: any) => {
         speechToTextUtils.receiveData(data);
     })
+
+   
 })        
 
 server.listen(5000, () => {
