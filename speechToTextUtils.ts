@@ -52,11 +52,11 @@ class SpeechToTextUtils {
       this.restartStream.bind(this),
       this.streamingLimit
     );
-    // automaticamente após 1 minuto mata o speechcliente para não gastar api
+    // automaticamente após 30 segundos mata o speechcliente para não gastar api
     setTimeout(() => {
       this.stopRecognitionStream();
       console.log("SpeechClient killed");
-    }, 60000);
+    }, 200000);
   }
 
   speechCallback(stream: google.cloud.speech.v1.StreamingRecognizeResponse) {
@@ -150,6 +150,7 @@ class SpeechToTextUtils {
    * Closes the recognize stream and wipes it
    */
   stopRecognitionStream() {
+    console.log('parando áudio')
     if (this.recognizeStream) {
       this.recognizeStream.end();
 			this.recognizeStream.removeAllListeners();

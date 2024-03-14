@@ -1,8 +1,9 @@
 
 import { google } from '@google-cloud/speech/build/protos/protos';
 import speechToTextUtils from './speechToTextUtils';
+import textToSpeechUtils from './textToSpeechUtils';
 import chatUtils from './chatUtils';
-
+import mainService from './mainService';
 
 const server = require('http').createServer();
 const io = require('socket.io')(server, {
@@ -14,10 +15,12 @@ const io = require('socket.io')(server, {
 io.on('connection', (socket: any) => {
     console.log('a user connected');
 	speechToTextUtils._socket = socket;
+    mainService._socket = socket;
     socket.on('startGoogleCloudStream', (request: any ) => {
 		speechToTextUtils._request = request;
 		console.log('Starting Google Cloud Transcription');
 		speechToTextUtils.startRecognitionStream();
+        textToSpeechUtils.initialize();
         chatUtils.initOpenAI();
 	});
 

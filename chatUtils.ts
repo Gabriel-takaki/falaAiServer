@@ -1,14 +1,15 @@
 import OpenAI, { ClientOptions } from "openai";
-import dotenv from "dotenv";
 import { GptRequest, gptMessages } from "./assets/interfaces";
+import mainService from "./mainService";
 
 require('dotenv').config();
 
 
-class chatUtils {
- openai!: OpenAI; 
+ class chatUtils {
+ public openai!: OpenAI; 
  actualContext: Array<gptMessages> = [];
  tokensUsed: number = 0;
+ requestInterrupted: boolean = false;
 
     async initOpenAI(){
         this.openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY } as ClientOptions);
@@ -16,11 +17,7 @@ class chatUtils {
     }
 
     async request(req_data: GptRequest){
-
-        let message = ''
-
-        console.log(req_data)
-        const response = await this.openai.chat.completions.create({
+        const stream = await this.openai.chat.completions.create({
             "model": req_data.gptConfig.model,
             "messages":req_data.messages,
             "max_tokens":req_data.gptConfig.max_tokens,
@@ -30,21 +27,22 @@ class chatUtils {
             "stream":true,
         });
 
-        for await (const chunk of response){
-            console.log(chunk)
-            console.log(chunk.choices[0].delta);
-            if(chunk.choices[0].delta.content?.length){
-                message += chunk.choices[0].delta.content;
-            }
+        for await (const chunk of stream){
             if(chunk.choices[0].finish_reason === 'stop' ){
-                console.log('Stream Ended');
-                break;
+                mainService.reciveGptResponse({
+                    message: '',
+                    isFinished: true
+                });
+                return
+               }
+            if(chunk.choices[0].delta.content !== undefined){
+                mainService.reciveGptResponse({message: chunk.choices[0].delta.content, isFinished: false});            
             }
-            // message += chunk.choices[0];
         }   
-        // if (req_data.stream){
-    
-        // }
+    }
+
+    stopRequest(){
+        this.requestInterrupted = true;
     }
 
     async getContext(){
