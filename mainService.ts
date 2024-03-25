@@ -13,16 +13,39 @@ class mainService {
       }
 
     messagesContext: Array<gptMessages> = [
-        {role: 'system', content: prompts.buddyPrompt},
+        {role: 'system', content: prompts.buddyPromptLevelZero},
     ];
 
     messageFromBuddy = '';
     messageToSend = '';
     analyzeMessage = '';
 
+    async init(){
+        this.sendMessageToGpt()
+    }
+
+    async setBuddyPromptLevel(level: number){
+        switch(level){
+            case 0:
+                this.messagesContext[0].content = prompts.buddyPromptLevelZero;
+                break;
+            case 1:
+                this.messagesContext[0].content = prompts.buddyPromptLevelOne;
+                break;
+            case 2:
+                this.messagesContext[0].content = prompts.buddyPromptLevelTwo;
+                break;
+        }
+    }
+
+    async setBuddyTalkTheme(theme: string){
+        this.messagesContext.push({role: 'system', content: `Inicie uma conversa de forma educada e interessante sobre o seguinte tema: ${theme || 'Tema livre'}`})
+    }
+
     async reciveGptResponse(data: any) {
         console.log('mainService 19', data);
         if (data.isFinished) {
+            let message = this.messageFromBuddy
             textToSpeechUtils.generateStreamAudio(this.messageFromBuddy).then((response) => {
                 // Get the audio duration
                 console.log(response)
@@ -33,45 +56,38 @@ class mainService {
     
                 // Emit the audio content and duration
                 console.log(durationInSeconds)
-                this.socket.emit('buddyAudio',  {audio: audioData, message: this.messageFromBuddy } );
+                this.socket.emit('buddyAudio',  {audio: audioData, message: message } );
+                this.messagesContext.push({ role: 'system', content: this.messageFromBuddy });
+                this.messageFromBuddy = '';
+            }).catch((err) => {
+                // try to generate the audio again
+                this.reciveGptResponse(data);
+                console.error('Error:', err);
             });
-            this.messagesContext.push({ role: 'system', content: this.messageFromBuddy });
-            this.messageFromBuddy = '';
-            return;
         }
         this.messageFromBuddy += data.message;
-    
-        // if(this.isReciving!){
-        // speechToTextUtils.stopRecognitionStream();
-        // }
-        // this.isReciving = true;
-        // this.counter ++;
-        // this.chunkMessage += data.message;
-        // if(this.counter === 3){
-        //     console.log('mainService 20', this.chunkMessage)
-        //     await textToSpeechUtils.generateStreamAudio(data.message).then((response) => {
-        //         // console.log(response)
-        //         this.socket.emit('buddyAudio', response[0].audioContent);
-        //     })
-        //     this.counter = 0;
-        //     this.chunkMessage = '';
-        // }
-        //     this.chunkMessage = '';
-        // if(data.isFinished){
-        //     speechToTextUtils.startRecognitionStream()
-        //     console.log('mainService 21', this.actualMessage)
-        //     this.messagesContext.push({role: 'system', content: this.actualMessage});
-        //     this.actualMessage = '';
-        //     this.isReciving = false;
-        //     return;
-        // }
-        // this.actualMessage += data.message;
     }
 
     recieveGptAnalyze(data: any){
         if (data.isFinished) {
+            let jsonString = `{
+                "recievedSentence": "Hi how do is you doing",
+                "corrections": [
+                  {
+                    "index": "how do are ",
+                    "explanation": "serves a grammatical function known as a "do" auxiliary verb. In English, when forming questions in the present simple tense (or when forming negatives), we often use auxiliary verbs like "do," "does," or "did"."
+                  },
+                  {
+                    "index": "is you",
+                    "explanation": "The word "is" is used to describe a state of being, while the word "are" is used to describe an action. In this case, the word "are" should be used instead of "is"."
+                  }
+                ],
+                "correctSentence": "Hi, how are you doing"
+              }`;
             console.log('mainService 19', this.analyzeMessage);
-            this.socket.emit('gptAnalyze', {message: this.analyzeMessage});
+            const object = JSON.parse(JSON.stringify(this.analyzeMessage));
+            this.socket.emit('gptAnalyze', this.analyzeMessage);
+            this.analyzeMessage = '';
         }   
         this.analyzeMessage += data.message;
     }
@@ -84,7 +100,7 @@ class mainService {
             gptConfig: {
                 temperature: 0.7,
                 max_tokens: 150,
-                model: 'gpt-3.5-turbo',
+                model: 'gpt-3.5-turbo-1106',
                 frequency_penalty: 0,
                 presence_penalty: 0,
                 stream: false
@@ -111,45 +127,28 @@ class mainService {
         })
     }
 
-    chatEngine(inputData: SpeechToTextOutput){
-        if(inputData.isFinal){
-            console.log(inputData.alternatives[0].transcript)
-            this.messagesContext.push({role: 'user', content: inputData.alternatives[0].transcript});
-            this.sendMessageToGpt()
-            this.analyzeText(inputData.alternatives[0].transcript)
+    chatEngine(inputData: SpeechToTextOutput) {
+        if (inputData.isFinal) {
+            if (inputData.alternatives[0].transcript!.length > 1) {
+                console.log(inputData.alternatives[0].transcript.normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
+                this.messagesContext.push({ role: 'user', content: inputData.alternatives[0].transcript });
+    
+                // Parallel execution of analyzeText and sendMessageToGpt
+                Promise.all([
+                    this.sendMessageToGpt(),
+                    this.analyzeText(inputData.alternatives[0].transcript)
+                ]).then(() => {
+                    // Both functions executed concurrently
+                }).catch(err => {
+                    // Handle errors if any
+                    console.error('Error:', err);
+                });
+            }
         }
-        // let sinceLastMessage = 0;
-        // let message = '';
-        // console.log(inputData.alternatives[0].transcript)
-        // this.isTalkin = true;
-        // if(inputData.isFinal){
-        //     console.log('final')
-        //     message += inputData.alternatives[0].transcript;
-        //     this.isTalkin = false;
-        // }
-        
-        // if(message.length > 0 && this.isTalkin!==true){
-        //    speechToTextUtils.stopRecognitionStream();
-        //     this.messagesContext.push({role: 'user', content: message});
-        //     chatUtils.request({
-        //         messages: this.messagesContext,
-        //         gptConfig: {
-        //             temperature: 0.7,
-        //             max_tokens: 150,
-        //             model: 'gpt-3.5-turbo',
-        //             frequency_penalty: 0,
-        //             presence_penalty: 0,
-        //             stream: false
-        //         },
-        //         responseFormat: {},
-        //         stream: false
-        //     })
-        // }
-
-        // message = '';
-
     }
  
 }
 
 export default new mainService();
+
+

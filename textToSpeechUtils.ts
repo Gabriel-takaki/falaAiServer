@@ -3,6 +3,7 @@ const textToSpeech = require('@google-cloud/text-to-speech');
 
 class textToSpeechUtils {
     client: any = null
+    voiceGender = 'MALE'
 
     initialize(){
         if(!this.client){
@@ -13,17 +14,27 @@ class textToSpeechUtils {
         }
     }
 
-   async generateStreamAudio(text: string){
+   async generateStreamAudio(text: string): Promise<any>{
+    console.log("Recebido texto para traduzir em audio")
         const request = {
             input: {text: text},
             // Select the language and SSML voice gender (optional)
-            voice: {languageCode: 'en-US', ssmlGender: 'NEUTRAL'},
+            voice: {languageCode: 'en-US', ssmlGender: this.voiceGender , name: 'en-US-Casual-K'},
             // select the type of audio encoding
             audioConfig: {audioEncoding: 'MP3', sampleRateHertz: 16000},
           };
         
-        const response = await this.client!.synthesizeSpeech(request);
-        return response;
+
+        try {
+            const response = await this.client.synthesizeSpeech(request);
+            return response
+        }
+        catch(err){
+            console.error('ERROR:', err);
+            return err
+        }
+
+        // const response = await this.client!.synthesizeSpeech(request);
     }
 }
 

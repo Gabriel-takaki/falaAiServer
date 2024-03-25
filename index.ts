@@ -16,12 +16,21 @@ io.on('connection', (socket: any) => {
     console.log('a user connected');
 	speechToTextUtils._socket = socket;
     mainService._socket = socket;
+
+    socket.on('initSettings', (request: any) => {
+        console.log('initSettings')
+        textToSpeechUtils.voiceGender = request.voiceGender;
+        mainService.setBuddyPromptLevel(request.level);
+        mainService.setBuddyTalkTheme(request.conversationTheme);
+    })
+
     socket.on('startGoogleCloudStream', (request: any ) => {
 		speechToTextUtils._request = request;
 		console.log('Starting Google Cloud Transcription');
 		speechToTextUtils.startRecognitionStream();
         textToSpeechUtils.initialize();
         chatUtils.initOpenAI();
+        mainService.init();
 	});
 
     socket.on('binaryData', (data: any) => {
