@@ -1,6 +1,6 @@
 # Buddy · Conversação em inglês por voz
 
-**Servidor** em Node.js e TypeScript · [Interface em Angular](https://github.com/Gabriel-takaki/buddyClient) · [Testes](test/conversation.test.cjs)
+[English](README.en.md) · **Servidor** em Node.js e TypeScript · [Interface em Angular](https://github.com/Gabriel-takaki/buddyClient) · [Testes](test/conversation.test.cjs)
 
 Como corrigir o inglês de alguém sem interromper a conversa? Quando a pessoa termina uma frase, o Buddy inicia duas tarefas em paralelo. Uma mantém o diálogo e produz o áudio da resposta. A outra explica o que a pessoa poderia dizer de outra forma.
 
